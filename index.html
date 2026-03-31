@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cheng Lou 15KB 引擎与 Pretext 技术深度研究</title>
+  <style>
+    :root {
+      --bg-color: #0d1117;
+      --text-color: #c9d1d9;
+      --heading-color: #f0f6fc;
+      --link-color: #58a6ff;
+      --code-bg: #161b22;
+      --border-color: #30363d;
+      --accent-color: #7ee787;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.6;
+      padding: 0;
+    }
+    
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+    
+    header {
+      text-align: center;
+      padding: 60px 0;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 40px;
+    }
+    
+    h1 {
+      font-size: 2.5rem;
+      color: var(--heading-color);
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #7ee787 0%, #58a6ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .subtitle {
+      font-size: 1.1rem;
+      color: #8b949e;
+    }
+    
+    h2 {
+      font-size: 1.8rem;
+      color: var(--heading-color);
+      margin: 40px 0 20px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    h3 {
+      font-size: 1.4rem;
+      color: var(--heading-color);
+      margin: 30px 0 15px;
+    }
+    
+    h4 {
+      font-size: 1.1rem;
+      color: var(--accent-color);
+      margin: 20px 0 10px;
+    }
+    
+    p {
+      margin-bottom: 16px;
+    }
+    
+    a {
+      color: var(--link-color);
+      text-decoration: none;
+    }
+    
+    a:hover {
+      text-decoration: underline;
+    }
+    
+    pre {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      margin: 20px 0;
+    }
+    
+    code {
+      font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      font-size: 0.9rem;
+      color: #e6edf3;
+    }
+    
+    .code-block {
+      position: relative;
+    }
+    
+    .code-block::before {
+      content: attr(data-lang);
+      position: absolute;
+      top: 0;
+      right: 0;
+      padding: 4px 12px;
+      font-size: 0.75rem;
+      color: #8b949e;
+      background-color: var(--border-color);
+      border-radius: 0 8px 0 8px;
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    th {
+      background-color: var(--code-bg);
+      font-weight: 600;
+      color: var(--heading-color);
+    }
+    
+    tr:last-child td {
+      border-bottom: none;
+    }
+    
+    tr:hover {
+      background-color: rgba(48, 54, 61, 0.5);
+    }
+    
+    ul, ol {
+      margin: 16px 0;
+      padding-left: 24px;
+    }
+    
+    li {
+      margin-bottom: 8px;
+    }
+    
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(88, 166, 255, 0.1) 0%, rgba(126, 231, 135, 0.1) 100%);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 24px;
+      margin: 24px 0;
+    }
+    
+    .architecture-diagram {
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 24px;
+      font-family: monospace;
+      white-space: pre;
+      overflow-x: auto;
+      margin: 20px 0;
+      color: #7ee787;
+    }
+    
+    .tag {
+      display: inline-block;
+      padding: 4px 12px;
+      background-color: rgba(88, 166, 255, 0.2);
+      color: var(--link-color);
+      border-radius: 20px;
+      font-size: 0.85rem;
+      margin: 4px;
+    }
+    
+    footer {
+      text-align: center;
+      padding: 40px 0;
+      border-top: 1px solid var(--border-color);
+      margin-top: 60px;
+      color: #8b949e;
+    }
+    
+    @media (max-width: 768px) {
+      h1 {
+        font-size: 1.8rem;
+      }
+      
+      h2 {
+        font-size: 1.4rem;
+      }
+      
+      .architecture-diagram {
+        font-size: 0.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚀 Cheng Lou 15KB 引擎与 Pretext 技术</h1>
+      <p class="subtitle">极简主义前端架构的深度研究</p>
+      <div style="margin-top: 20px;">
+        <span class="tag">Game Loop</span>
+        <span class="tag">Spring Physics</span>
+        <span class="tag">Batch DOM</span>
+        <span class="tag">Performance</span>
+      </div>
+    </header>
+
+    <section>
+      <h2>📋 背景概述</h2>
+      <p><strong>Cheng Lou（楼诚）</strong>是知名前端工程师，React 团队前成员，ReasonML/ReScript 语言核心贡献者，现就职于 Midjourney。</p>
+      
+      <div class="highlight-box">
+        <strong>"15KB 引擎"</strong> 并非指某个具体库，而是 Cheng Lou 在其个人网站和 martian-ui 项目中使用的一种<strong>极简游戏引擎架构模式</strong>——核心代码可控制在 15KB 以内。
+      </div>
+    </section>
+
+    <section>
+      <h2>🔍 Pretext 技术解析</h2>
+      
+      <h3>什么是 Pretext？</h3>
+      <p><strong>Pretext</strong> 是 Cheng Lou 采用的一种<strong>"预文本"渲染理念</strong>：</p>
+      <ul>
+        <li>在 DOM 操作之前预先计算好所有布局和状态</li>
+        <li>通过批量的 DOM 读写来优化性能</li>
+        <li>避免强制重排（forced reflow）</li>
+      </ul>
+
+      <h3>核心原理：批量 DOM 读写分离</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>function render(now) {
+  // === step 1: 批量 DOM 读取
+  const windowSizeX = document.documentElement.clientWidth
+  const windowSizeY = document.documentElement.clientHeight
+  const scrollY = window.scrollY
+  
+  // === step 2-4: 状态变更、布局计算、动画
+  const newPositions = calculateLayout(...)
+  
+  // === step 5: 批量 DOM 写入
+  for (let d of data) {
+    d.node.style.transform = `translate3d(${d.x.pos}px,${d.y.pos}px,0)`
+  }
+}</code></pre>
+      </div>
+      <p><strong>关键</strong>：读取和写入严格分离，避免交错操作导致的性能灾难。</p>
+    </section>
+
+    <section>
+      <h2>🏗️ 15KB 引擎架构详解</h2>
+      
+      <h3>架构组成</h3>
+      <div class="architecture-diagram">
+┌─────────────────────────────────────┐
+│        初始化阶段（一次性）            │
+│  - 状态声明                          │
+│  - 静态 DOM 块创建                    │
+│  - 事件注册（事件委托）                │
+└─────────────────────────────────────┘
+                   ↓
+┌─────────────────────────────────────┐
+│          渲染循环（每帧）              │
+│  1. 批量 DOM 读取                    │
+│  2. 状态变更处理                      │
+│     - 输入处理                        │
+│     - 新布局计算                      │
+│     - 动画 tick                       │
+│  3. 提交状态变更                      │
+│  4. 遮挡剔除 & DOM 写入               │
+│  5. 调度下一帧（如果需要）              │
+└─────────────────────────────────────┘
+      </div>
+
+      <h3>核心调度器实现</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>export function makeScheduler&lt;K extends keyof WindowEventMap&gt;(
+  events: Array&lt;K&gt;,
+  render: (now: number, events: Events, animationSteps: number) => boolean,
+) {
+  let scheduledRender = false
+  let animatedUntilTime: number | null = null
+  
+  function scheduleRender() {
+    if (scheduledRender) return
+    scheduledRender = true
+    
+    requestAnimationFrame(function renderAndMaybeScheduleAnotherRender(now) {
+      scheduledRender = false
+      
+      // 关键：解耦物理模拟与帧率！
+      let newAnimatedUntilTime = animatedUntilTime ?? now
+      const animationSteps = Math.floor((now - newAnimatedUntilTime) / msPerAnimationStep)
+      newAnimatedUntilTime += animationSteps * msPerAnimationStep
+      
+      const stillAnimating = render(now, initEvents, animationSteps)
+      animatedUntilTime = stillAnimating ? newAnimatedUntilTime : null
+      
+      if (stillAnimating) scheduleRender()
+    })
+  }
+  return scheduleRender
+}</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>🎯 Spring 物理动画系统</h2>
+      
+      <h3>弹簧物理实现</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>export type Spring = { 
+  pos: number    // 当前位置
+  dest: number   // 目标位置
+  v: number      // 速度
+  k: number      // 刚度
+  b: number      // 阻尼
+}
+
+export function springStep(config: Spring) {
+  const t = msPerAnimationStep / 1000  // 固定时间步长
+  const { pos, dest, v, k, b } = config
+  
+  const Fspring = -k * (pos - dest)     // 弹簧力
+  const Fdamper = -b * v                 // 阻尼力
+  const a = Fspring + Fdamper            // 加速度
+  
+  config.v = v + a * t
+  config.pos = pos + config.v * t
+}</code></pre>
+      </div>
+
+      <h3>关键优化点</h3>
+      <table>
+        <tr>
+          <th>优化</th>
+          <th>说明</th>
+        </tr>
+        <tr>
+          <td><strong>物理与帧率解耦</strong></td>
+          <td>每帧可运行多个物理步骤（<code>animationSteps</code>）</td>
+        </tr>
+        <tr>
+          <td><strong>固定时间步长</strong></td>
+          <td><code>msPerAnimationStep = 4~6ms</code> 确保动画一致性</td>
+        </tr>
+        <tr>
+          <td><strong>临界阻尼</strong></td>
+          <td>默认值 <code>damping = 2 * sqrt(stiffness)</code> 避免振荡</td>
+        </tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>🎮 "文字里跑马里奥"实现思路</h2>
+      
+      <p>基于 Cheng Lou 的架构，实现思路如下：</p>
+
+      <h3>方案 1：Canvas 字符渲染</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>class CharEngine {
+  private canvas: HTMLCanvasElement
+  private ctx: CanvasRenderingContext2D
+  private charSize = { w: 8, h: 16 }
+  
+  // 将图像转换为字符画
+  renderImageToText(imageData: ImageData, width: number, height: number): string {
+    const chars = ' .:-=+*#%@'  // 灰度字符集
+    let result = ''
+    
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x++) {
+        const brightness = this.getBrightness(imageData, x, y)
+        const charIndex = Math.floor((brightness / 255) * (chars.length - 1))
+        result += chars[charIndex]
+      }
+      result += '\n'
+    }
+    return result
+  }
+}</code></pre>
+      </div>
+
+      <h3>方案 2：DOM 字符节点（Cheng Lou 风格）</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>function renderCharFrame() {
+  const fragment = document.createDocumentFragment()
+  
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const char = getCharAt(x, y)
+      const span = document.createElement('span')
+      span.textContent = char
+      span.style.cssText = `
+        position: absolute;
+        left: ${x * charWidth}px;
+        top: ${y * charHeight}px;
+        color: ${getColorAt(x, y)};
+      `
+      fragment.appendChild(span)
+    }
+  }
+  
+  // 批量写入
+  container.innerHTML = ''
+  container.appendChild(fragment)
+}</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>⚡ 性能优化技巧汇总</h2>
+      <table>
+        <tr>
+          <th>技术</th>
+          <th>实现方式</th>
+          <th>效果</th>
+        </tr>
+        <tr>
+          <td><strong>批量 DOM 读写</strong></td>
+          <td>读取阶段全部完成后再执行写入</td>
+          <td>避免强制重排</td>
+        </tr>
+        <tr>
+          <td><strong>事件委托</strong></td>
+          <td>在父元素上统一监听</td>
+          <td>减少监听器数量</td>
+        </tr>
+        <tr>
+          <td><strong>Spring 物理动画</strong></td>
+          <td>与帧率解耦，固定时间步长</td>
+          <td>流畅动画</td>
+        </tr>
+        <tr>
+          <td><strong>遮挡剔除</strong></td>
+          <td>只渲染视口内元素</td>
+          <td>虚拟列表优化</td>
+        </tr>
+        <tr>
+          <td><strong>GPU 加速</strong></td>
+          <td>使用 <code>translate3d</code></td>
+          <td>硬件加速</td>
+        </tr>
+        <tr>
+          <td><strong>最小化 DOM 节点</strong></td>
+          <td>避免 wrapper div</td>
+          <td>减少内存占用</td>
+        </tr>
+        <tr>
+          <td><strong>双缓冲</strong></td>
+          <td>低分辨率 background-image + 高分辨率 img</td>
+          <td>避免加载闪烁</td>
+        </tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>🤖 与 Claude Code 结合的实践</h2>
+      
+      <h3>数据收集脚本</h3>
+      <div class="code-block" data-lang="typescript">
+        <pre><code>// benchmark.ts - 收集真实渲染基准
+export const benchmark = {
+  // 收集字符渲染数据
+  measureCharRender(char: string, font: string) {
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')!
+    ctx.font = font
+    
+    return {
+      char,
+      width: ctx.measureText(char).width,
+      actualBoundingBoxLeft: ctx.measureText(char).actualBoundingBoxLeft,
+      actualBoundingBoxRight: ctx.measureText(char).actualBoundingBoxRight,
+      browser: navigator.userAgent,
+    }
+  },
+  
+  // 收集布局数据
+  measureLayout(containerWidth: number) {
+    const container = document.createElement('div')
+    container.style.width = containerWidth + 'px'
+    document.body.appendChild(container)
+    
+    const result = {
+      containerWidth,
+      actualWidth: container.getBoundingClientRect().width,
+      scrollTopPrecision: this.measureScrollPrecision(),
+      browser: navigator.userAgent,
+    }
+    
+    document.body.removeChild(container)
+    return result
+  }
+}</code></pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>📚 项目资源</h2>
+      <ul>
+        <li><strong>GitHub</strong>: <a href="https://github.com/chenglou">https://github.com/chenglou</a></li>
+        <li><strong>个人网站</strong>: <a href="https://chenglou.me">https://chenglou.me</a></li>
+        <li><strong>martian-ui</strong>: <a href="https://github.com/chenglou/martian-ui">https://github.com/chenglou/martian-ui</a></li>
+        <li><strong>Twitter/X</strong>: <a href="https://twitter.com/_chenglou">@_chenglou</a></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>📝 总结</h2>
+      <div class="highlight-box">
+        <p><strong>Cheng Lou 的"15KB 引擎"代表了一种极简主义的前端架构哲学：</strong></p>
+        <ol>
+          <li><strong>无依赖</strong> - 纯原生 JavaScript/TypeScript</li>
+          <li><strong>显式控制流</strong> - 没有隐藏的框架逻辑</li>
+          <li><strong>性能优先</strong> - 批量 DOM 操作、物理动画、遮挡剔除</li>
+          <li><strong>游戏引擎思维</strong> - 将 Web 应用视为游戏，使用游戏循环模式</li>
+        </ol>
+      </div>
+      
+      <p>这种架构特别适合：</p>
+      <ul>
+        <li>高性能动画和交互的富媒体应用</li>
+        <li>需要像素级精度的设计系统</li>
+        <li>跨浏览器一致性要求高的项目</li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>研究时间：2026-03-31</p>
+      <p>来源：Cheng Lou martian-ui 项目、chenglou.me 源码分析</p>
+      <p style="margin-top: 20px; font-size: 0.9rem;">
+        Made with ❤️ by <a href="https://github.com/chenglou">Cheng Lou</a> Research Team
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
